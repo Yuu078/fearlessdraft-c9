@@ -1,0 +1,10 @@
+version: "1.0"
+linter: jetbrains/qodana-python-community:latest
+profile:
+  name: qodana.recommended
+exclude:
+  - name: All
+    paths:
+      - web/node_modules
+      - web/dist
+      - .qodana-results

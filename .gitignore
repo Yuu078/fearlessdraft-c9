@@ -1,0 +1,25 @@
+# Dependencies & build outputs
+node_modules/
+web/node_modules/
+dist/
+web/dist/
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# JetBrains Qodana local cache & full SARIF results
+.qodana-results/
+.qodana/
+
+# Python caches & auto-created virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Media / logs
+*.mp4
+*.webm
+*.tsbuildinfo
