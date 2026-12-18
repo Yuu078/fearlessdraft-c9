@@ -66,6 +66,7 @@ export interface RolePinchMetric {
   lockedCount: number;
   remainingTotal: number;
   remainingSTier: number;
+  remainingIds: string[];
   depletionPct: number;
   severity: "CRITICAL" | "ELEVATED" | "STABLE";
   advice: string;
@@ -74,9 +75,10 @@ export interface RolePinchMetric {
 export interface CompProfile {
   adPct: number;
   apPct: number;
+  truePct: number;
   engageScore: number; // 0..100
   frontlineScore: number; // 0..100
-  waveclearScore: number; // 0..100
+  scalingScore: number; // 0..100
   filledRoles: Role[];
   missingRoles: Role[];
 }
@@ -84,8 +86,8 @@ export interface CompProfile {
 export interface DraftEvaluation {
   blueComp: CompProfile;
   redComp: CompProfile;
-  blueWinPct: number; // e.g. 52.4
-  winDeltaLabel: string; // e.g. "+2.4% Cloud9 Edge"
+  blueWinPct: number;
+  winDeltaLabel: string;
   pinchMetrics: RolePinchMetric[];
   mostPressuredRole: RolePinchMetric;
 }
@@ -97,6 +99,12 @@ export interface TacticalRecommendation {
   winDeltaImpact: number;
   rationale: string;
   tags: string[];
+}
+
+export function getDamageBadge(champ: ChampionProfile): "AD" | "AP" | "TANK" | "HYB" {
+  if (champ.frontline >= 8 && champ.ad < 7 && champ.ap < 7) return "TANK";
+  if (champ.ad >= 5 && champ.ap >= 4) return "HYB";
+  return champ.ap > champ.ad ? "AP" : "AD";
 }
 
 export function extractFearlessLocks(series: GridSeriesSnapshot): FearlessLockRecord[] {
@@ -196,7 +204,7 @@ export function analyzeRolePinches(
 
     if (remainingSTier <= 1) {
       severity = "CRITICAL";
-      advice = `CRITICAL PINCH: Only ${remainingSTier} S-Tier left — target ban forces B-Tier fallback.`;
+      advice = `CRITICAL PINCH: Only ${remaining.length} ${role} left (${remainingSTier} S-Tier) — choke ban forces comfort drop.`;
     } else if (remainingSTier <= 2) {
       severity = "ELEVATED";
       advice = `Pool narrowing (${remainingSTier} S-Tier left) — prioritize early flex protection.`;
@@ -208,6 +216,7 @@ export function analyzeRolePinches(
       lockedCount,
       remainingTotal: remaining.length,
       remainingSTier,
+      remainingIds: remaining.slice(0, 3).map((c) => c.id),
       depletionPct,
       severity,
       advice,
@@ -219,11 +228,12 @@ export function computeCompProfile(champIds: string[]): CompProfile {
   const champs = champIds.map((id) => CHAMPION_MAP[id]).filter(Boolean);
   if (champs.length === 0) {
     return {
-      adPct: 50,
-      apPct: 50,
+      adPct: 45,
+      apPct: 45,
+      truePct: 10,
       engageScore: 0,
       frontlineScore: 0,
-      waveclearScore: 0,
+      scalingScore: 0,
       filledRoles: [],
       missingRoles: [...ROLES],
     };
@@ -231,22 +241,33 @@ export function computeCompProfile(champIds: string[]): CompProfile {
 
   const totalAd = champs.reduce((s, c) => s + c.ad, 0);
   const totalAp = champs.reduce((s, c) => s + c.ap, 0);
-  const dmgTotal = Math.max(1, totalAd + totalAp);
+  // Estimate True/Hybrid utility share from scaling bruisers, tanks, and poke mages
+  const totalTrue = champs.reduce(
+    (s, c) => s + (c.synergyTags.includes("scaling") || c.synergyTags.includes("pick") ? 1.4 : 0.7),
+    0
+  );
+  const dmgTotal = Math.max(1, totalAd + totalAp + totalTrue);
+
+  const adPct = Math.round((totalAd / dmgTotal) * 100);
+  const apPct = Math.round((totalAp / dmgTotal) * 100);
+  const truePct = Math.max(0, 100 - adPct - apPct);
 
   const avgEngage = champs.reduce((s, c) => s + c.engage, 0) / champs.length;
   const avgFrontline = champs.reduce((s, c) => s + c.frontline, 0) / champs.length;
   const avgWaveclear = champs.reduce((s, c) => s + c.waveclear, 0) / champs.length;
+  const scalingHits = champs.filter((c) => c.synergyTags.includes("scaling") || c.synergyTags.includes("teamfight")).length;
 
   const filledSet = new Set(champs.map((c) => c.role));
   const filledRoles = ROLES.filter((r) => filledSet.has(r));
   const missingRoles = ROLES.filter((r) => !filledSet.has(r));
 
   return {
-    adPct: Math.round((totalAd / dmgTotal) * 100),
-    apPct: Math.round((totalAp / dmgTotal) * 100),
-    engageScore: Math.min(100, Math.round(avgEngage * 11.5)),
-    frontlineScore: Math.min(100, Math.round(avgFrontline * 11.5)),
-    waveclearScore: Math.min(100, Math.round(avgWaveclear * 11.5)),
+    adPct,
+    apPct,
+    truePct,
+    engageScore: Math.min(100, Math.round(avgEngage * 11.2)),
+    frontlineScore: Math.min(100, Math.round(avgFrontline * 11.2)),
+    scalingScore: Math.min(100, Math.round(avgWaveclear * 7.8 + scalingHits * 9.5)),
     filledRoles,
     missingRoles,
   };
@@ -258,24 +279,22 @@ function scoreSideStrength(picks: string[], enemyPicks: string[], comp: CompProf
 
   let score = 50;
   for (const c of champs) {
-    score += c.tier === "S" ? 3.2 : c.tier === "A" ? 2.1 : 1.0;
+    score += c.tier === "S" ? 3.4 : c.tier === "A" ? 2.2 : 1.0;
     for (const enemyId of enemyPicks) {
-      if (c.counters.includes(enemyId)) score += 1.9;
+      if (c.counters.includes(enemyId)) score += 2.2;
     }
   }
-  // Synergy overlap bonus
   for (let i = 0; i < champs.length; i++) {
     for (let j = i + 1; j < champs.length; j++) {
       const overlap = champs[i].synergyTags.filter((t) => champs[j].synergyTags.includes(t)).length;
-      score += overlap * 0.9;
+      score += overlap * 1.1;
     }
   }
-  // Balanced damage split reward once 2+ picks exist
   if (champs.length >= 2) {
-    const balance = 1 - Math.abs(comp.adPct - 50) / 50;
-    score += balance * 4.5;
-    if (comp.engageScore >= 60) score += 2.2;
-    if (comp.frontlineScore >= 55) score += 1.8;
+    const balance = 1 - Math.abs(comp.adPct - comp.apPct) / 90;
+    score += Math.max(0, balance * 4.8);
+    if (comp.engageScore >= 58) score += 2.4;
+    if (comp.frontlineScore >= 50) score += 2.0;
   }
   return score;
 }
@@ -287,7 +306,8 @@ export function evaluateDraftState(board: CurrentDraftBoard): DraftEvaluation {
 
   const blueStrength = scoreSideStrength(board.bluePicks, board.redPicks, blueComp);
   const redStrength = scoreSideStrength(board.redPicks, board.bluePicks, redComp);
-  const diff = (blueStrength - redStrength) * 0.85;
+  const banAdvantage = (board.blueBans.length - board.redBans.length) * 0.4;
+  const diff = (blueStrength - redStrength) * 0.9 + banAdvantage;
   const blueWinPct = Number(Math.max(32, Math.min(68, 50 + diff)).toFixed(1));
   const delta = Number((blueWinPct - 50).toFixed(1));
 
@@ -298,12 +318,16 @@ export function evaluateDraftState(board: CurrentDraftBoard): DraftEvaluation {
       ? `+${Math.abs(delta).toFixed(1)}% ${board.redTeam} Edge`
       : "Even Draft Equilibrium";
 
+  const rolePriority: Record<Role, number> = { JGL: 0, ADC: 1, TOP: 2, MID: 3, SUP: 4 };
   const sortedPinch = [...pinchMetrics].sort((a, b) => {
     const sevOrder = { CRITICAL: 0, ELEVATED: 1, STABLE: 2 };
     if (sevOrder[a.severity] !== sevOrder[b.severity]) {
       return sevOrder[a.severity] - sevOrder[b.severity];
     }
-    return b.depletionPct - a.depletionPct;
+    if (b.depletionPct !== a.depletionPct) {
+      return b.depletionPct - a.depletionPct;
+    }
+    return rolePriority[a.role] - rolePriority[b.role];
   });
 
   return {
@@ -347,29 +371,31 @@ export function getTacticalRecommendations(
     const tags: string[] = [];
 
     let score = champ.tier === "S" ? 42 : champ.tier === "A" ? 31 : 18;
+    // Slight preference to target Jungle/ADC chokes early when tied in Game 5
+    if (champ.role === "JGL" || champ.role === "ADC") {
+      score += 4;
+    }
 
     if (turn.action === "BAN") {
-      // Ban value maximizes choking depleted roles opponents still need!
       if (enemyMissingRoles.has(champ.role)) {
         score += 14;
         tags.push(`${champ.role} Open`);
       }
       if (rolePinch.severity === "CRITICAL") {
         score += 24;
-        reasons.push(`Critical ${champ.role} Fearless pinch (${rolePinch.remainingTotal} viable left)`);
-        tags.push("Pinch Ban");
+        reasons.push(`Critical ${champ.role} Fearless pinch (${rolePinch.remainingTotal} left)`);
+        tags.push("Choke Ban");
       } else if (rolePinch.severity === "ELEVATED") {
         score += 15;
         reasons.push(`Compresses ${champ.role} pool down to ${rolePinch.remainingTotal - 1}`);
-        tags.push("Choke");
+        tags.push("Pinch");
       }
 
-      // Ban counters to our locked picks or high-synergy pairs with enemy
       const threatensUs = alliedPicks.filter((aid) => champ.counters.includes(aid));
       if (threatensUs.length > 0) {
         score += threatensUs.length * 14;
         reasons.push(`Denies counter to ${threatensUs.join(", ")}`);
-        tags.push("Protect Comp");
+        tags.push("Protect");
       }
       const enemySynergy = enemyChamps.reduce(
         (acc, ec) => acc + ec.synergyTags.filter((t) => champ.synergyTags.includes(t)).length,
@@ -380,17 +406,16 @@ export function getTacticalRecommendations(
         reasons.push("Breaks enemy wombo/engage synergy");
       }
     } else {
-      // Pick value prioritizes unfilled role, AP/AD balance, engage/frontline need, synergy, and counters
       if (alliedMissingRoles.has(champ.role)) {
-        score += 24;
+        score += 28;
       } else {
-        score -= 22; // Don't double-draft same role unless flex
+        score -= 26;
       }
 
       if (rolePinch.severity !== "STABLE") {
         score += rolePinch.severity === "CRITICAL" ? 18 : 11;
-        reasons.push(`Secures scarce ${champ.role} before ${rolePinch.role} pool dries out`);
-        tags.push("Scarce Role");
+        reasons.push(`Secures scarce ${champ.role} before pool collapses`);
+        tags.push("Priority");
       }
 
       const alliedChamps = alliedPicks.map((id) => CHAMPION_MAP[id]).filter(Boolean);
@@ -411,19 +436,18 @@ export function getTacticalRecommendations(
         tags.push("Counter");
       }
 
-      // Damage split & frontline correction
-      if (alliedComp.apPct < 34 && champ.ap >= 7) {
+      if (alliedComp.apPct < 36 && champ.ap >= 6) {
         score += 14;
-        reasons.push("Balances heavy-AD draft with Magic DPS");
+        reasons.push("Balances heavy-AD comp with Magic DPS");
         tags.push("AP Fix");
-      } else if (alliedComp.adPct < 34 && champ.ad >= 7) {
+      } else if (alliedComp.adPct < 36 && champ.ad >= 6) {
         score += 14;
         reasons.push("Adds physical DPS threat");
         tags.push("AD Fix");
       }
-      if (alliedComp.frontlineScore < 50 && champ.frontline >= 7) {
+      if (alliedComp.frontlineScore < 52 && champ.frontline >= 7) {
         score += 10;
-        reasons.push("Upgrades objective frontline & peel");
+        reasons.push("Upgrades objective frontline & engage");
         tags.push("Frontline");
       }
     }
@@ -436,7 +460,7 @@ export function getTacticalRecommendations(
       champ,
       action: turn.action,
       score: Math.round(score),
-      winDeltaImpact: Number(((score - 30) * 0.12).toFixed(1)),
+      winDeltaImpact: Number(Math.max(1.2, (score - 28) * 0.14).toFixed(1)),
       rationale: reasons[0],
       tags: tags.length > 0 ? tags.slice(0, 2) : [champ.tier + "-Tier"],
     };

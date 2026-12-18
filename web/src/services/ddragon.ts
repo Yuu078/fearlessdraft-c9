@@ -5,11 +5,16 @@ export interface DDragonCatalog {
   patch: string;
   championNames: Record<string, string>;
   iconUrl: (champId: string) => string;
+  splashUrl: (champId: string) => string;
   liveFetched: boolean;
 }
 
 export function buildIconUrl(patch: string, champId: string): string {
   return `https://ddragon.leagueoflegends.com/cdn/${patch}/img/champion/${champId}.png`;
+}
+
+export function buildSplashUrl(champId: string): string {
+  return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champId}_0.jpg`;
 }
 
 export async function fetchLiveDDragonCatalog(): Promise<DDragonCatalog> {
@@ -35,6 +40,7 @@ export async function fetchLiveDDragonCatalog(): Promise<DDragonCatalog> {
       patch,
       championNames,
       iconUrl: (champId: string) => buildIconUrl(patch, champId),
+      splashUrl: (champId: string) => buildSplashUrl(champId),
       liveFetched: true,
     };
   } catch {
@@ -42,6 +48,7 @@ export async function fetchLiveDDragonCatalog(): Promise<DDragonCatalog> {
       patch: FALLBACK_DDRAGON_PATCH,
       championNames: {},
       iconUrl: (champId: string) => buildIconUrl(FALLBACK_DDRAGON_PATCH, champId),
+      splashUrl: (champId: string) => buildSplashUrl(champId),
       liveFetched: false,
     };
   }

@@ -210,8 +210,54 @@ function buildGridRawPayload(
 export const PRO_SERIES_PRESETS: GridSeriesSnapshot[] = [
   parseGridSeriesPayload(
     buildGridRawPayload(
+      "grid-lta-2026-c9-fly",
+      "LTA North 2026 Grand Finals · Silver Scrapes Bo5 (2-2)",
+      "Cloud9",
+      "FlyQuest",
+      [
+        {
+          seq: 1,
+          blueName: "Cloud9",
+          redName: "FlyQuest",
+          winner: "BLUE",
+          bluePicks: ["KSante", "Skarner", "Azir", "Varus", "Rell"],
+          redPicks: ["Rumble", "Vi", "Orianna", "Kalista", "Renata"],
+        },
+        {
+          seq: 2,
+          blueName: "FlyQuest",
+          redName: "Cloud9",
+          winner: "BLUE",
+          bluePicks: ["Renekton", "Sejuani", "Ahri", "Ashe", "Nautilus"],
+          redPicks: ["Ambessa", "Maokai", "Yone", "Kaisa", "Rakan"],
+        },
+        {
+          seq: 3,
+          blueName: "Cloud9",
+          redName: "FlyQuest",
+          winner: "RED",
+          bluePicks: ["Aurora", "XinZhao", "Taliyah", "Ezreal", "Leona"],
+          redPicks: ["Jax", "Viego", "Corki", "Jhin", "Alistar"],
+        },
+        {
+          seq: 4,
+          blueName: "FlyQuest",
+          redName: "Cloud9",
+          winner: "RED",
+          bluePicks: ["Gnar", "MonkeyKing", "Syndra", "Xayah", "Braum"],
+          redPicks: ["Gragas", "Nocturne", "Viktor", "Zeri", "Poppy"],
+        },
+      ]
+    ),
+    {
+      id: "c9-fly-g5",
+      label: "C9 vs FLY · Game 5 (40 Locked)",
+    }
+  ),
+  parseGridSeriesPayload(
+    buildGridRawPayload(
       "grid-lta-2026-c9-tl",
-      "LTA North 2026 Upper Bracket · Bo5",
+      "LTA North 2026 Upper Bracket · Bo5 (2-1)",
       "Cloud9",
       "Team Liquid",
       [
@@ -243,60 +289,14 @@ export const PRO_SERIES_PRESETS: GridSeriesSnapshot[] = [
     ),
     {
       id: "c9-tl-g4",
-      label: "Cloud9 vs Team Liquid · Bo5 Game 4 (30 Locked)",
-    }
-  ),
-  parseGridSeriesPayload(
-    buildGridRawPayload(
-      "grid-lta-2026-c9-fly",
-      "LTA North 2026 Grand Finals · Silver Scrapes Bo5",
-      "Cloud9",
-      "FlyQuest",
-      [
-        {
-          seq: 1,
-          blueName: "Cloud9",
-          redName: "FlyQuest",
-          winner: "BLUE",
-          bluePicks: ["KSante", "Skarner", "Azir", "Varus", "Rell"],
-          redPicks: ["Rumble", "Vi", "Orianna", "Kalista", "Renata"],
-        },
-        {
-          seq: 2,
-          blueName: "FlyQuest",
-          redName: "Cloud9",
-          winner: "BLUE",
-          bluePicks: ["Renekton", "Sejuani", "Ahri", "Ashe", "Nautilus"],
-          redPicks: ["Ambessa", "Maokai", "Yone", "Kaisa", "Rakan"],
-        },
-        {
-          seq: 3,
-          blueName: "Cloud9",
-          redName: "FlyQuest",
-          winner: "RED",
-          bluePicks: ["Aurora", "XinZhao", "Taliyah", "Ezreal", "Leona"],
-          redPicks: ["Jax", "Viego", "Corki", "Jhin", "Alistar"],
-        },
-        {
-          seq: 4,
-          blueName: "Cloud9",
-          redName: "FlyQuest",
-          winner: "BLUE",
-          bluePicks: ["Gnar", "MonkeyKing", "Syndra", "Xayah", "Braum"],
-          redPicks: ["Gragas", "Nocturne", "Viktor", "Zeri", "Poppy"],
-        },
-      ]
-    ),
-    {
-      id: "c9-fly-g5",
-      label: "Cloud9 vs FlyQuest · Bo5 Game 5 (40 Locked)",
+      label: "C9 vs TL · Game 4 (30 Locked)",
     }
   ),
   parseGridSeriesPayload(
     buildGridRawPayload("grid-c9-scrim-g1", "Cloud9 Pre-Match Scrim · Clean Bo5", "Cloud9", "100 Thieves", []),
     {
       id: "c9-clean-g1",
-      label: "Cloud9 Scrim Sandbox · Game 1 (0 Locked)",
+      label: "Scrim Game 1 (0 Locked)",
     }
   ),
 ];
